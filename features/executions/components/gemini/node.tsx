@@ -4,21 +4,18 @@ import { CredentialType } from "@prisma/client";
 import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 import { memo, useState } from "react";
 import { getModelProviderLogo } from "@/features/credentials/models";
+import { AiModelDialog } from "@/features/executions/components/ai-model-dialog";
 import { BaseExecutionNode } from "@/features/executions/components/base-execution-node";
 import { fetchGeminiRealtimeToken } from "@/features/executions/components/gemini/actions";
-import { GeminiDialog } from "@/features/executions/components/gemini/dialog";
 import { useNodeStatus } from "@/features/executions/hooks/use-node-status";
+import { LEGACY_AI_MODELS } from "@/features/executions/lib/legacy-ai-models";
 import { GEMINI_CHANNEL_NAME } from "@/inngest/channels/gemini";
-import type { GeminiFormValues } from "@/schemas/executions/ai-model-schemas";
+import type {
+  AiModelFormValues,
+  AiModelNodeData,
+} from "@/schemas/executions/ai-model-schemas";
 
-type GeminiNodeData = {
-  variableName?: string;
-  credentialId?: string;
-  systemPrompt?: string;
-  userPrompt?: string;
-};
-
-type GeminiNodeType = Node<GeminiNodeData>;
+type GeminiNodeType = Node<AiModelNodeData>;
 
 export const GeminiNode = memo((props: NodeProps<GeminiNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -33,7 +30,7 @@ export const GeminiNode = memo((props: NodeProps<GeminiNodeType>) => {
 
   const handleOpenSettings = () => setDialogOpen(true);
 
-  const handleSubmit = (values: GeminiFormValues) => {
+  const handleSubmit = (values: AiModelFormValues) => {
     setNodes((nodes) =>
       nodes.map((node) => {
         if (node.id === props.id) {
@@ -51,13 +48,15 @@ export const GeminiNode = memo((props: NodeProps<GeminiNodeType>) => {
   };
 
   const nodeData = props.data;
+  const modelId = nodeData?.modelId ?? LEGACY_AI_MODELS.GEMINI;
   const description = nodeData?.userPrompt
-    ? `gemini-2.0-flash: ${nodeData.userPrompt.slice(0, 50)}...`
+    ? `${modelId}: ${nodeData.userPrompt.slice(0, 50)}...`
     : "Not configured";
 
   return (
     <>
-      <GeminiDialog
+      <AiModelDialog
+        provider={CredentialType.GEMINI}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onSubmit={handleSubmit}

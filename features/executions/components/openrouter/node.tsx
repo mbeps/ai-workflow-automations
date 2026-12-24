@@ -4,21 +4,18 @@ import { CredentialType } from "@prisma/client";
 import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 import { memo, useState } from "react";
 import { getModelProviderLogo } from "@/features/credentials/models";
+import { AiModelDialog } from "@/features/executions/components/ai-model-dialog";
 import { BaseExecutionNode } from "@/features/executions/components/base-execution-node";
 import { fetchOpenRouterRealtimeToken } from "@/features/executions/components/openrouter/actions";
-import { OpenRouterDialog } from "@/features/executions/components/openrouter/dialog";
 import { useNodeStatus } from "@/features/executions/hooks/use-node-status";
+import { LEGACY_AI_MODELS } from "@/features/executions/lib/legacy-ai-models";
 import { OPENROUTER_CHANNEL_NAME } from "@/inngest/channels/openrouter";
-import type { OpenRouterFormValues } from "@/schemas/executions/ai-model-schemas";
+import type {
+  AiModelFormValues,
+  AiModelNodeData,
+} from "@/schemas/executions/ai-model-schemas";
 
-type OpenRouterNodeData = {
-  variableName?: string;
-  credentialId?: string;
-  systemPrompt?: string;
-  userPrompt?: string;
-};
-
-type OpenRouterNodeType = Node<OpenRouterNodeData>;
+type OpenRouterNodeType = Node<AiModelNodeData>;
 
 export const OpenRouterNode = memo((props: NodeProps<OpenRouterNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -33,7 +30,7 @@ export const OpenRouterNode = memo((props: NodeProps<OpenRouterNodeType>) => {
 
   const handleOpenSettings = () => setDialogOpen(true);
 
-  const handleSubmit = (values: OpenRouterFormValues) => {
+  const handleSubmit = (values: AiModelFormValues) => {
     setNodes((nodes) =>
       nodes.map((node) => {
         if (node.id === props.id) {
@@ -51,13 +48,15 @@ export const OpenRouterNode = memo((props: NodeProps<OpenRouterNodeType>) => {
   };
 
   const nodeData = props.data;
+  const modelId = nodeData?.modelId ?? LEGACY_AI_MODELS.OPENROUTER;
   const description = nodeData?.userPrompt
-    ? `nemotron-3: ${nodeData.userPrompt.slice(0, 50)}...`
+    ? `${modelId}: ${nodeData.userPrompt.slice(0, 50)}...`
     : "Not configured";
 
   return (
     <>
-      <OpenRouterDialog
+      <AiModelDialog
+        provider={CredentialType.OPENROUTER}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onSubmit={handleSubmit}

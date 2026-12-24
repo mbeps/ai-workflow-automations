@@ -6,6 +6,7 @@ describe("AI Model Schema", () => {
     const result = aiModelSchema.safeParse({
       variableName: "myVar",
       credentialId: "cred-123",
+      modelId: "vendor/text-model:free",
       userPrompt: "Hello world",
       systemPrompt: "Be helpful"
     });
@@ -16,6 +17,7 @@ describe("AI Model Schema", () => {
     const result = aiModelSchema.safeParse({
       variableName: "my_var_2",
       credentialId: "cred-123",
+      modelId: "claude-selected",
       userPrompt: "Hello world"
     });
     expect(result.success).toBe(true);
@@ -25,6 +27,7 @@ describe("AI Model Schema", () => {
     const result = aiModelSchema.safeParse({
       variableName: "123var",
       credentialId: "cred-123",
+      modelId: "gpt-selected",
       userPrompt: "Hello"
     });
     expect(result.success).toBe(false);
@@ -34,7 +37,17 @@ describe("AI Model Schema", () => {
      const result = aiModelSchema.safeParse({
       variableName: "var",
       credentialId: "cred-123",
+      modelId: "gemini-selected",
       userPrompt: ""
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("should require a model for node configuration", () => {
+    const result = aiModelSchema.safeParse({
+      variableName: "myVar",
+      credentialId: "cred-123",
+      userPrompt: "Hello world",
     });
     expect(result.success).toBe(false);
   });

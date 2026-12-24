@@ -1,20 +1,19 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { CredentialType } from "@prisma/client";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
+import { LEGACY_AI_MODELS } from "@/features/executions/lib/legacy-ai-models";
 import { openrouterChannel } from "@/inngest/channels/openrouter";
 import prisma from "@/lib/db";
 import { decrypt } from "@/lib/encryption";
+import {
+  type AiModelNodeData,
+  modelIdSchema,
+} from "@/schemas/executions/ai-model-schemas";
 import type { NodeExecutor } from "@/types/executions/node-executor";
 
-type OpenRouterData = {
-  variableName?: string;
-  credentialId?: string;
-  systemPrompt?: string;
-  userPrompt?: string;
-};
-
-export const openRouterExecutor: NodeExecutor<OpenRouterData> = async ({
+export const openRouterExecutor: NodeExecutor<AiModelNodeData> = async ({
   data,
   nodeId,
   userId,
@@ -68,6 +67,7 @@ export const openRouterExecutor: NodeExecutor<OpenRouterData> = async ({
     return prisma.credential.findUnique({
       where: {
         id: data.credentialId,
+        type: CredentialType.OPENROUTER,
         userId,
       },
     });
@@ -92,7 +92,9 @@ export const openRouterExecutor: NodeExecutor<OpenRouterData> = async ({
       "openrouter-generate-text",
       generateText,
       {
-        model: openrouter("nvidia/nemotron-3-super-120b-a12b:free"),
+        model: openrouter(
+          modelIdSchema.parse(data.modelId ?? LEGACY_AI_MODELS.OPENROUTER),
+        ),
         instructions: systemPrompt,
         prompt: userPrompt,
         telemetry: {
