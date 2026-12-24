@@ -1,10 +1,16 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { CredentialType } from "@prisma/client";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
+import { LEGACY_AI_MODELS } from "@/features/executions/lib/legacy-ai-models";
 import { anthropicChannel } from "@/inngest/channels/anthropic";
 import prisma from "@/lib/db";
 import { decrypt } from "@/lib/encryption";
+import {
+  type AiModelNodeData,
+  modelIdSchema,
+} from "@/schemas/executions/ai-model-schemas";
 import type { NodeExecutor } from "@/types/executions/node-executor";
 
 Handlebars.registerHelper("json", (context) => {
@@ -14,14 +20,7 @@ Handlebars.registerHelper("json", (context) => {
   return safeString;
 });
 
-type AnthropicData = {
-  variableName?: string;
-  credentialId?: string;
-  systemPrompt?: string;
-  userPrompt?: string;
-};
-
-export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
+export const anthropicExecutor: NodeExecutor<AiModelNodeData> = async ({
   data,
   nodeId,
   userId,
@@ -75,6 +74,7 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
     return prisma.credential.findUnique({
       where: {
         id: data.credentialId,
+        type: CredentialType.ANTHROPIC,
         userId,
       },
     });
@@ -99,7 +99,9 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
       "anthropic-generate-text",
       generateText,
       {
-        model: anthropic("claude-sonnet-4-5"),
+        model: anthropic(
+          modelIdSchema.parse(data.modelId ?? LEGACY_AI_MODELS.ANTHROPIC),
+        ),
         instructions: systemPrompt,
         prompt: userPrompt,
         telemetry: {

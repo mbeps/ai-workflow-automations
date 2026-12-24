@@ -1,5 +1,8 @@
+import { TRPCError } from "@trpc/server";
+import { unstable_cache } from "next/cache";
+import { fetchProviderModels } from "@/features/credentials/server/provider-models";
 import prisma from "@/lib/db";
-import { encrypt } from "@/lib/encryption";
+import { decrypt, encrypt } from "@/lib/encryption";
 import {
   credentialByTypeSchema,
   credentialGetManySchema,
@@ -12,6 +15,8 @@ import {
   premiumProcedure,
   protectedProcedure,
 } from "@/trpc/init";
+
+const MODELS_CACHE_SECONDS = 15 * 60;
 
 /**
  * tRPC router for credential management.
@@ -125,5 +130,40 @@ export const credentialsRouter = createTRPCRouter({
           updatedAt: "desc",
         },
       });
+    }),
+  listModels: protectedProcedure
+    .input(credentialIdSchema.extend(credentialByTypeSchema.shape))
+    .query(async ({ ctx, input }) => {
+      const credential = await prisma.credential.findUnique({
+        where: { id: input.id, type: input.type, userId: ctx.auth.user.id },
+        select: { id: true, updatedAt: true, value: true },
+      });
+      if (!credential) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Credential not found",
+        });
+      }
+
+      // Cache only model IDs, after checking ownership. Credential edits get a new key.
+      const getModels = unstable_cache(
+        () => fetchProviderModels(input.type, decrypt(credential.value)),
+        [
+          "provider-models",
+          input.type,
+          credential.id,
+          credential.updatedAt.toISOString(),
+        ],
+        { revalidate: MODELS_CACHE_SECONDS },
+      );
+      try {
+        return await getModels();
+      } catch {
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message:
+            "Could not load models. Check your credential and try again.",
+        });
+      }
     }),
 });

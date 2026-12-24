@@ -4,21 +4,18 @@ import { CredentialType } from "@prisma/client";
 import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 import { memo, useState } from "react";
 import { getModelProviderLogo } from "@/features/credentials/models";
+import { AiModelDialog } from "@/features/executions/components/ai-model-dialog";
 import { BaseExecutionNode } from "@/features/executions/components/base-execution-node";
 import { fetchOpenAiRealtimeToken } from "@/features/executions/components/openai/actions";
-import { OpenAiDialog } from "@/features/executions/components/openai/dialog";
 import { useNodeStatus } from "@/features/executions/hooks/use-node-status";
+import { LEGACY_AI_MODELS } from "@/features/executions/lib/legacy-ai-models";
 import { OPENAI_CHANNEL_NAME } from "@/inngest/channels/openai";
-import type { OpenAiFormValues } from "@/schemas/executions/ai-model-schemas";
+import type {
+  AiModelFormValues,
+  AiModelNodeData,
+} from "@/schemas/executions/ai-model-schemas";
 
-type OpenAiNodeData = {
-  variableName?: string;
-  credentialId?: string;
-  systemPrompt?: string;
-  userPrompt?: string;
-};
-
-type OpenAiNodeType = Node<OpenAiNodeData>;
+type OpenAiNodeType = Node<AiModelNodeData>;
 
 export const OpenAiNode = memo((props: NodeProps<OpenAiNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -33,7 +30,7 @@ export const OpenAiNode = memo((props: NodeProps<OpenAiNodeType>) => {
 
   const handleOpenSettings = () => setDialogOpen(true);
 
-  const handleSubmit = (values: OpenAiFormValues) => {
+  const handleSubmit = (values: AiModelFormValues) => {
     setNodes((nodes) =>
       nodes.map((node) => {
         if (node.id === props.id) {
@@ -51,13 +48,15 @@ export const OpenAiNode = memo((props: NodeProps<OpenAiNodeType>) => {
   };
 
   const nodeData = props.data;
+  const modelId = nodeData?.modelId ?? LEGACY_AI_MODELS.OPENAI;
   const description = nodeData?.userPrompt
-    ? `gpt-4: ${nodeData.userPrompt.slice(0, 50)}...`
+    ? `${modelId}: ${nodeData.userPrompt.slice(0, 50)}...`
     : "Not configured";
 
   return (
     <>
-      <OpenAiDialog
+      <AiModelDialog
+        provider={CredentialType.OPENAI}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onSubmit={handleSubmit}

@@ -1,20 +1,19 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { CredentialType } from "@prisma/client";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
+import { LEGACY_AI_MODELS } from "@/features/executions/lib/legacy-ai-models";
 import { geminiChannel } from "@/inngest/channels/gemini";
 import prisma from "@/lib/db";
 import { decrypt } from "@/lib/encryption";
+import {
+  type AiModelNodeData,
+  modelIdSchema,
+} from "@/schemas/executions/ai-model-schemas";
 import type { NodeExecutor } from "@/types/executions/node-executor";
 
-type GeminiData = {
-  variableName?: string;
-  credentialId?: string;
-  systemPrompt?: string;
-  userPrompt?: string;
-};
-
-export const geminiExecutor: NodeExecutor<GeminiData> = async ({
+export const geminiExecutor: NodeExecutor<AiModelNodeData> = async ({
   data,
   nodeId,
   userId,
@@ -68,6 +67,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     return prisma.credential.findUnique({
       where: {
         id: data.credentialId,
+        type: CredentialType.GEMINI,
         userId,
       },
     });
@@ -89,7 +89,9 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
 
   try {
     const { steps } = await step.ai.wrap("gemini-generate-text", generateText, {
-      model: google("gemini-2.0-flash"),
+      model: google(
+        modelIdSchema.parse(data.modelId ?? LEGACY_AI_MODELS.GEMINI),
+      ),
       instructions: systemPrompt,
       prompt: userPrompt,
       telemetry: {

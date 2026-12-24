@@ -1,3 +1,4 @@
+import 'next/dist/server/node-environment-baseline';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TRPCError } from '@trpc/server';
 
@@ -130,5 +131,47 @@ describe('credentialsRouter', () => {
         where: { type: 'ANTHROPIC', userId: 'user_123' },
       }),
     );
+  });
+
+  it('listModels requires an owned credential of the requested provider', async () => {
+    prismaMock.credential.findUnique.mockResolvedValueOnce(null);
+
+    await expect(caller.credentials.listModels({ id: 'cred_other', type: 'OPENAI' }))
+      .rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(prismaMock.credential.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'cred_other', type: 'OPENAI', userId: 'user_123' },
+      }),
+    );
+  });
+
+  it('listModels reuses a catalog until the credential is edited', async () => {
+    // The direct tRPC caller has no Next request, so supply its cache storage.
+    const cache = new Map<string, { value: unknown }>();
+    vi.stubGlobal('__incrementalCache', {
+      generateSimpleCacheKey: async (key: string) => key,
+      get: async (key: string) => cache.get(key),
+      set: async (key: string, value: unknown) => { cache.set(key, { value }); },
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ data: [{ id: 'gpt-first' }] }))
+      .mockResolvedValueOnce(Response.json({ data: [{ id: 'gpt-second' }] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const input = { id: 'cred_1', type: 'OPENAI' } as const;
+    const credential = { id: input.id, updatedAt: new Date(1), value: 'salt|iv|tag|first' };
+    prismaMock.credential.findUnique
+      .mockResolvedValueOnce(credential)
+      .mockResolvedValueOnce(credential)
+      .mockResolvedValueOnce({ ...credential, updatedAt: new Date(2), value: 'salt|iv|tag|second' });
+
+    try {
+      await expect(caller.credentials.listModels(input)).resolves.toEqual(['gpt-first']);
+      await expect(caller.credentials.listModels(input)).resolves.toEqual(['gpt-first']);
+      await expect(caller.credentials.listModels(input)).resolves.toEqual(['gpt-second']);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
